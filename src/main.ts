@@ -12,16 +12,31 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 
 app.innerHTML = `
   <header class="masthead">
-    <div>
-      <h1>OpenRF</h1>
-      <p class="tagline">Microstrip patch antenna synthesis &amp; tradeoff analysis, transmission-line model, entirely client-side</p>
+    <div class="masthead-brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="3" y="5" width="18" height="11" rx="1" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="12" cy="21.5" r="1.4" fill="currentColor"/>
+        </svg>
+      </span>
+      <div>
+        <h1>OpenRF</h1>
+        <p class="tagline">Microstrip patch antenna synthesis &amp; tradeoff analysis</p>
+      </div>
     </div>
     <nav>
-      <button type="button" id="toggle-verify" class="linklike">textbook verification</button>
-      &nbsp;·&nbsp;
-      <a href="./openrf-spec.md">spec</a>
+      <button type="button" id="toggle-verify" class="linklike">Textbook verification</button>
+      <a href="./openrf-spec.md">Spec</a>
     </nav>
   </header>
+
+  <p class="lede">
+    Enter a target frequency and a substrate. OpenRF synthesizes the patch dimensions from the
+    transmission-line model, predicts the return-loss curve, and maps the footprint-vs-bandwidth
+    tradeoff across real laminates. <strong>Everything runs in your browser</strong> &mdash; nothing you
+    type leaves this tab, and it works offline once loaded.
+  </p>
 
   <section id="verify-panel" class="sheet hidden">
     <div class="section-heading"><span class="num">§0</span><h2>Verification against Balanis, <em>Antenna Theory</em>, Example 14.1</h2></div>
@@ -31,7 +46,7 @@ app.innerHTML = `
 
   <div class="layout">
     <div class="controls">
-      <section class="sheet">
+      <section class="sheet panel">
         <div class="section-heading"><span class="num">§1</span><h2>Design target</h2></div>
         <div class="field">
           <label for="substrate">Substrate</label>
@@ -72,6 +87,7 @@ app.innerHTML = `
 
       <section id="results" class="sheet hidden">
         <div class="section-heading"><span class="num">§2</span><h2>Synthesized geometry <span id="feasible-tag"></span></h2></div>
+        <div class="stat-tiles" id="geometry-tiles"></div>
         <table class="datatable" id="results-table"></table>
         <div id="warnings-container"></div>
         <button id="export-validation" type="button" class="secondary" style="margin-top:0.9rem;">
@@ -208,6 +224,19 @@ function renderResults(result: PatchResult): void {
   tag.innerHTML = result.feasible
     ? '<span class="tag ok">feed reachable</span>'
     : '<span class="tag bad">feed unreachable</span>';
+
+  const tile = (name: string, value: string, unit: string) =>
+    `<div class="stat-tile"><span class="name">${name}</span><span class="value">${value}<span class="unit">${unit}</span></span></div>`;
+  document.querySelector<HTMLDivElement>('#geometry-tiles')!.innerHTML = [
+    tile('Patch width W', fmt(result.width * 1000, 4), 'mm'),
+    tile('Patch length L', fmt(result.length * 1000, 4), 'mm'),
+    tile(
+      'Feed inset y₀',
+      result.insetFeedDepth !== null ? fmt(result.insetFeedDepth * 1000, 3) : '—',
+      result.insetFeedDepth !== null ? 'mm' : ''
+    ),
+    tile('Edge resistance', fmt(result.edgeResistance, 4), 'Ω'),
+  ].join('');
 
   const table = document.querySelector<HTMLTableElement>('#results-table')!;
   const rows: Array<[string, string]> = [
@@ -382,7 +411,19 @@ function renderOptimizerResults(): void {
   });
 
   const legend = document.querySelector<HTMLElement>('#pareto-legend')!;
-  legend.innerHTML = SUBSTRATES.map((s) => `<span>${s.name}</span>`).join(' &nbsp; ');
+  const legendMarker = (i: number): string => {
+    const fill = 'var(--accent)';
+    const shape = [
+      `<circle cx="6" cy="6" r="4.5" fill="${fill}"/>`,
+      `<rect x="1.5" y="1.5" width="9" height="9" fill="${fill}"/>`,
+      `<path d="M6 1 L11 10.5 L1 10.5 Z" fill="${fill}"/>`,
+      `<path d="M6 1 L11 6 L6 11 L1 6 Z" fill="${fill}"/>`,
+    ][i % 4];
+    return `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-2px;margin-right:0.35rem">${shape}</svg>`;
+  };
+  legend.innerHTML = SUBSTRATES.map(
+    (s, i) => `<span>${legendMarker(i)}${s.name}</span>`
+  ).join('');
 
   const table = document.querySelector<HTMLTableElement>('#pareto-table')!;
   table.innerHTML = `
